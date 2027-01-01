@@ -1,0 +1,68 @@
+# TripTales
+
+A travel-journal application in development. Email authentication, private trip management, photo memories, and travel maps are available once Supabase is configured. Sharing is not yet implemented.
+
+## Getting started
+
+Use Node.js 22.12 or newer.
+
+```powershell
+npm install
+```
+
+### Configure Supabase authentication
+
+1. Create a Supabase project and enable the email provider under **Authentication**. Keep email confirmation enabled.
+2. Under **Authentication > URL Configuration**, set the Site URL to `http://localhost:5173` for local development. Add `http://localhost:5173/login` and `http://localhost:5173/reset-password` to the redirect allow list. If Vite uses another origin or port, add the matching URLs instead.
+3. Find the project URL and publishable key in the Supabase project's Connect dialog or API key settings. In the PowerShell terminal that will start Vite, set:
+
+   ```powershell
+   $env:VITE_SUPABASE_URL = 'your Supabase project URL'
+   $env:VITE_SUPABASE_PUBLISHABLE_KEY = 'your Supabase publishable key'
+   npm run dev
+   ```
+
+   These settings last only for that terminal session. Restart Vite after changing them. The publishable key is intended for browser use; **never use a secret or service-role key** here.
+4. Register with an email address, open the confirmation link on the same computer, and sign in. The reset-password flow also uses an email link. Supabase's default email service is rate-limited and intended for testing; configure custom SMTP for production.
+
+### Set up private trips
+
+In the Supabase dashboard, open **SQL Editor**, create a new query, and run the contents of [the trips migration](supabase/migrations/20261231120000_create_trips.sql) once. It creates the trips table, grants the authenticated role only the required operations, and applies owner-only row-level security policies. It is intended for a project that does not already have a `public.trips` table; if one exists, review it rather than running this migration over it. Running SQL manually does not record it in Supabase's migration history; reconcile the history before using the Supabase CLI to apply migrations.
+
+After running the migration, sign in and create a trip from the dashboard. Each trip can have a title, destination, optional dates and description. Trips are private; sharing is not yet available. Deleting a trip is permanent.
+
+### Set up private photo memories
+
+After applying the trips migration, run [the photo memories migration](supabase/migrations/20261231133000_create_photo_memories.sql) once in the Supabase SQL Editor. It creates a private `trip-photos` bucket, a memories table, and owner-only database and storage policies. It is intended for a project without an existing `public.memories` table or `trip-photos` bucket. As with the trips migration, manual execution is not recorded in Supabase's migration history.
+
+Open a trip from the dashboard and click **Add photos** to add JPEG, PNG, or WebP photos up to 5 MB each, and add or edit captions, locations, and dates. The same optional details apply to every image selected in one upload. Photos are downloaded with the signed-in user's credentials rather than made public. Photo files retain their original metadata, including any location embedded by the camera.
+
+Remove all photo memories before deleting a trip or its user account. Deleting a memory removes its photo first; if a connection fails partway through, the memory may remain without a photo and can be removed again. Failed uploads can also leave a memory without a photo; remove that memory before retrying. Storage and database operations are separate, so interruptions or simultaneous requests can require manual cleanup. Review any existing storage policies to ensure none grants broader access to the bucket.
+
+### Set up travel maps
+
+After applying the trips migration, run [the trip maps migration](supabase/migrations/20261231140000_create_trip_maps.sql) once in the Supabase SQL Editor. It creates an owner-only map table; it is intended for a project without an existing `public.trip_maps` table. As with the other migrations, SQL Editor does not record this execution in Supabase's migration history.
+
+The forms stay hidden until needed: use **Add a stop** or **Import GPX track** (choosing a search result or clicking the map also opens the stop form). Once a trip has stops, use **Show visited places** to see or remove them. The map zooms to your saved places; after moving around, use **Zoom to my places** to return.
+
+Open a trip to import a GPX 1.0 or 1.1 recorded track (up to 5 MB and 20,000 track points). Track segments remain separate. GPX waypoints become named stops; planned GPX routes are not supported. Search for a place and choose a result, click the map, or enter coordinates to add a stop. Selecting a result fills the stop form; click **Add stop** to save it. Replacing or removing a GPX track replaces or removes its imported waypoints, but keeps manual stops. Up to 200 stops may be saved per trip.
+
+Dashed straight lines connect manually added stops in the order they were added; they are visual connections, not roads or recorded routes. GPX waypoints are not included in these connections, and recorded GPX tracks appear separately.
+
+With two or more manual stops, a suggested driving route automatically replaces the dashed lines; the dashed lines remain while it loads or if it fails. Opening or changing such a trip sends the stop coordinates (not names) to the routing provider; the route is not saved. Development uses the public [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy), which is not meant for production. For a deployed site, set `VITE_ROUTING_URL` to an OSRM-compatible route endpoint you are allowed to use; without it, only the dashed lines are shown.
+
+The original GPX file, timestamps, elevation, and other metadata are not saved; track coordinates and stop names are stored in Supabase. Trip map access is restricted by row-level security, but the two-user privacy test is still pending; use non-sensitive sample data until that test is complete. Existing photo location text is not automatically placed on the map.
+
+The detailed map requires internet access and uses OpenStreetMap tiles by default. The tile provider receives the user's IP address and the approximate area viewed, which may reveal the area of a saved trip. Search terms and the user's IP address are sent to the configured place-search provider. Do not search for confidential information. The GPX file and stop names are not sent to these providers. The bundled Natural Earth outlines remain visible if tiles fail to load. Notices for the bundled map packages are in [map-licenses.txt](public/map-licenses.txt).
+
+For occasional local development searches only, TripTales uses the [Photon demo server](https://github.com/komoot/photon#demo-server), which has no availability guarantee and is not suitable for regular or production use. Production builds require `VITE_PLACE_SEARCH_URL` to point to a Photon-compatible `/api/` endpoint you operate or are authorized to use; otherwise search reports that it is not configured. Configure this variable in the environment before starting Vite or building. Do not put secret keys in frontend environment variables. `VITE_MAP_TILE_URL` can optionally select another compatible tile provider; check its terms and update attribution when changing providers. The default OpenStreetMap tile server is best-effort and subject to its [usage policy](https://operations.osmfoundation.org/policies/tiles/); use an appropriate provider when usage grows.
+
+For deployment, set the same two environment variables in the hosting provider and add the deployed `/login` and `/reset-password` URLs to Supabase's redirect allow list. Set the production Site URL appropriately. These values are included in the frontend build.
+
+The dashboard route guard is a user-interface control, not a database security boundary. The trips table relies on its database grants and row-level security policies; future user data and storage must also have appropriate policies.
+
+Open the local URL printed by Vite. To type-check and create a production build, run `npm run build`. To serve that build locally, run `npm run preview`.
+
+Run the GPX and map-data tests with `npm test`.
+
+The landing page uses externally hosted fonts and photographs, so those assets require an internet connection.
