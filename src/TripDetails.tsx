@@ -39,7 +39,7 @@ function MemoriesPage({ tripId, userId }: { tripId: string; userId: string }) {
       setLoadError('')
       try {
         const [tripResult, memoryResult] = await Promise.all([
-          supabase.from('trips').select('*').eq('id', tripId).eq('user_id', userId).maybeSingle(),
+          supabase.from('trips').select('id,user_id,title,destination,description,start_date,end_date,created_at,is_public').eq('id', tripId).eq('user_id', userId).maybeSingle(),
           supabase.from('memories').select('*').eq('trip_id', tripId).order('created_at', { ascending: false }),
         ])
         if (tripResult.error) throw new Error(tripResult.error.message)
@@ -58,6 +58,30 @@ function MemoriesPage({ tripId, userId }: { tripId: string; userId: string }) {
     void load()
     return () => { active = false }
   }, [tripId, userId, reload])
+
+  async function changeVisibility(makePublic: boolean) {
+    if (makePublic && !window.confirm('Make this trip public? Anyone can find it and see all trip details, photos (including original file metadata), and exact map locations. Photo paths include your account ID. Future changes will also be public. Copies saved by others cannot be recalled.')) return
+    if (!supabase) {
+      setError('Supabase is unavailable.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { data, error: updateError } = await supabase.from('trips')
+        .update({ is_public: makePublic }).eq('id', tripId).eq('user_id', userId).select().maybeSingle()
+      if (updateError) throw new Error(updateError.message)
+      if (!data) throw new Error('This trip could not be found or is no longer available.')
+      setTrip(data)
+      setNotice(makePublic ? 'Your trip is public.' : 'Your trip is private. Previously saved copies cannot be recalled.')
+    } catch (caught) {
+      setError(`Could not confirm the visibility change: ${message(caught)}. Check the current status before sharing.`)
+      setReload(value => value + 1)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -176,7 +200,18 @@ function MemoriesPage({ tripId, userId }: { tripId: string; userId: string }) {
             <p className="eyebrow">{trip.destination}</p>
             <h1 className="serif">{trip.title}<span className="logo-dot">.</span></h1>
             {trip.description && <p className="auth-description trip-intro">{trip.description}</p>}
-            <p className="journeys-private">✳ &nbsp; Your photos are private</p>
+            <section className="trip-form-panel" aria-labelledby="sharing-title">
+              <h2 className="serif" id="sharing-title">Sharing</h2>
+              <p className="auth-description">This trip is <strong>{trip.is_public ? 'public' : 'private'}</strong>. {trip.is_public ? 'Anyone can find it and view its details, photos, and map. New changes are public too.' : 'Only you can see it.'}</p>
+              {trip.is_public && <>
+                <p className="auth-description">People may have saved copies that cannot be recalled after you make the trip private.</p>
+                <label className="auth-form">Public link <input readOnly value={`${window.location.origin}/stories/${trip.id}`} onFocus={event => event.currentTarget.select()} /></label>
+                <Link className="trip-action" to={`/stories/${trip.id}`}>View public story</Link>
+              </>}
+              <div className="map-actions">
+                <button className="trip-action" type="button" onClick={() => void changeVisibility(!trip.is_public)} disabled={busy}>{trip.is_public ? 'Make private' : 'Make public'}</button>
+              </div>
+            </section>
             <TripMap tripId={tripId} />
             {error && <p className="form-message form-error" role="alert">{error}</p>}
             {notice && <p className="form-message form-success" role="status">{notice}</p>}

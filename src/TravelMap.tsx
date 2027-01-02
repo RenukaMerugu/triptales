@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css'
 
 type Props = {
   data: MapData
-  onChoose: (coordinate: Coordinate) => void
+  onChoose?: (coordinate: Coordinate) => void
   selected: Coordinate | null
   focus: Coordinate | null
   route?: Coordinate[] | null
@@ -57,7 +57,7 @@ export default function TravelMap({ data, onChoose, selected, focus, route = nul
     tiles.addTo(map)
     const layer = L.layerGroup().addTo(map)
     map.on('click', event => {
-      chooseRef.current([event.latlng.lat, event.latlng.lng])
+      chooseRef.current?.([event.latlng.lat, event.latlng.lng])
     })
     mapRef.current = map
     layerRef.current = layer
@@ -128,7 +128,7 @@ export default function TravelMap({ data, onChoose, selected, focus, route = nul
 
   return <>
     {tileError && <p className="form-message form-error" role="alert">Some map tiles could not load. Check your internet connection; the basic outline is still available.</p>}
-    <div ref={container} className="offline-map" role="application" aria-label="Travel map. Click to choose a stop, or use the coordinate fields below." />
-    {hasPlaces && <button className="trip-action" type="button" onClick={zoomToPlaces}>Zoom to my places</button>}
+    <div ref={container} className="offline-map" role="application" aria-label={onChoose ? 'Travel map. Click to choose a stop, or use the coordinate fields below.' : 'Travel map showing visited places.'} />
+    {hasPlaces && <button className="trip-action" type="button" onClick={zoomToPlaces}>{onChoose ? 'Zoom to my places' : 'Zoom to visited places'}</button>}
   </>
 }

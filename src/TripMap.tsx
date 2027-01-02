@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { MAX_GPX_BYTES, MAX_STOPS, parseGpx, validateMapData, validCoordinates } from './mapData'
+import { MAX_STOPS, validateMapData, validCoordinates } from './mapData'
 import type { Coordinate, MapData } from './mapData'
 import TravelMap from './TravelMap'
 import { parsePlaceResults, searchMapTiler } from './placeSearch'
@@ -36,7 +36,7 @@ export default function TripMap({ tripId }: { tripId: string }) {
   const [searched, setSearched] = useState(false)
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
-  const [panel, setPanel] = useState<'stop' | 'gpx' | null>(null)
+  const [panel, setPanel] = useState<'stop' | null>(null)
   const [showPlaces, setShowPlaces] = useState(false)
   const [route, setRoute] = useState<Coordinate[] | null>(null)
   const [routeError, setRouteError] = useState('')
@@ -122,30 +122,6 @@ export default function TripMap({ tripId }: { tripId: string }) {
     }
   }
 
-  async function importTrack(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const entry = new FormData(form).get('gpx')
-    setError('')
-    setNotice('')
-    if (!(entry instanceof File) || !entry.name || entry.size === 0 || entry.size > MAX_GPX_BYTES || !entry.name.toLowerCase().endsWith('.gpx')) {
-      setError('Choose a GPX file up to 5 MB.')
-      return
-    }
-    if ((data.segments.length || data.stops.some(stop => stop.source === 'gpx')) &&
-      !window.confirm('Replace the saved GPX track and imported waypoints? Your manually added stops will stay.')) return
-    setBusy(true)
-    try {
-      const imported = parseGpx(await entry.text())
-      const next = { segments: imported.segments, stops: [...data.stops.filter(stop => stop.source === 'manual'), ...imported.stops] }
-      if (await save(next, 'Your GPX track was saved.')) setPanel(null)
-    } catch (caught) {
-      setError(message(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function addStop(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
@@ -163,7 +139,7 @@ export default function TripMap({ tripId }: { tripId: string }) {
     if (await save({ ...data, stops: [...data.stops, stop] }, 'Your stop was added.')) showPanel(null)
   }
 
-  function showPanel(next: 'stop' | 'gpx' | null) {
+  function showPanel(next: 'stop' | null) {
     if (next !== 'stop') {
       setLatitude('')
       setLongitude('')
@@ -262,24 +238,14 @@ export default function TripMap({ tripId }: { tripId: string }) {
           {searched && places.length === 0 && <p className="field-hint" role="status">No places found. Try a different search.</p>}
           {places.length > 0 && <ul className="place-results" aria-label="Place search results">{places.map((place, index) => <li key={`${place.label}-${index}`}><button type="button" onClick={() => choosePlace(place)} disabled={busy}>{place.label}</button></li>)}</ul>}
           <TravelMap data={data} onChoose={choosePoint} selected={selected} focus={focus} route={route} />
-          <p className="field-hint">{route ? 'The blue line is a suggested driving route (by OSRM) through your manually added stops. It may differ from the way you travelled.' : 'Dashed lines connect manually added stops in the order added. They do not show your actual route.'} Imported GPX tracks are shown separately.</p>
+          <p className="field-hint">{route ? 'The blue line is a suggested driving route (by OSRM) through your manually added stops. It may differ from the way you travelled.' : 'Dashed lines connect manually added stops in the order added. They do not show your actual route.'}{data.segments.length > 0 && ' Previously imported tracks are shown separately.'}</p>
           {routingEndpoint && !route && !routeError && manualStops.length >= 2 && <p className="field-hint" role="status">Finding the road route…</p>}
           {routeError && <p className="form-message form-error" role="alert">{routeError}</p>}
           <div className="map-actions">
             <button className="button dashboard-create" type="button" aria-expanded={panel === 'stop'} onClick={() => showPanel(panel === 'stop' ? null : 'stop')} disabled={busy}>{panel === 'stop' ? 'Close stop form' : 'Add a stop'}</button>
-            <button className="button dashboard-create" type="button" aria-expanded={panel === 'gpx'} onClick={() => showPanel(panel === 'gpx' ? null : 'gpx')} disabled={busy}>{panel === 'gpx' ? 'Close GPX form' : 'Import GPX track'}</button>
-                        {data.stops.length > 0 && <button className="button dashboard-create" type="button" aria-expanded={showPlaces} onClick={() => setShowPlaces(value => !value)}>{showPlaces ? 'Hide visited places' : `Show visited places (${data.stops.length})`}</button>}
+            {data.stops.length > 0 && <button className="button dashboard-create" type="button" aria-expanded={showPlaces} onClick={() => setShowPlaces(value => !value)}>{showPlaces ? 'Hide visited places' : `Show visited places (${data.stops.length})`}</button>}
+            {(data.segments.length > 0 || data.stops.some(stop => stop.source === 'gpx')) && <button className="trip-action trip-delete" type="button" onClick={() => void removeTrack()} disabled={busy}>Remove previously imported GPX track</button>}
           </div>
-          {panel === 'gpx' && (
-            <form className="map-form auth-form" onSubmit={importTrack}>
-              <button className="box-close" type="button" aria-label="Close GPX box" onClick={() => showPanel(null)} disabled={busy}>×</button>
-              <h3 className="serif">Import a journey</h3>
-              <p className="field-hint">GPX 1.0 or 1.1 recorded tracks, up to 5 MB and 20,000 points. Import replaces the previous track and imported waypoints.</p>
-              <label>GPX file <input name="gpx" type="file" accept=".gpx,application/gpx+xml" required disabled={busy} /></label>
-              <button className="button dashboard-create" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Save GPX track'}</button>
-              {data.segments.length > 0 && <button className="trip-action trip-delete" type="button" onClick={() => void removeTrack()} disabled={busy}>Remove GPX track</button>}
-            </form>
-          )}
           {panel === 'stop' && (
             <form className="map-form auth-form" onSubmit={addStop}>
               <button className="box-close" type="button" aria-label="Close stop box" onClick={() => showPanel(null)} disabled={busy}>×</button>
@@ -292,7 +258,7 @@ export default function TripMap({ tripId }: { tripId: string }) {
               </div>
               <button className="button dashboard-create" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Add stop'}</button>
             </form>
-                        )}
+          )}
           {showPlaces && data.stops.length > 0 && (
             <div className="map-stops">
               <button className="box-close" type="button" aria-label="Close visited places box" onClick={() => setShowPlaces(false)}>×</button>

@@ -93,4 +93,24 @@ describe('travel map layers', () => {
     expect(container.querySelectorAll('.manual-stop-line')).toHaveLength(0)
     await act(async () => root.unmount())
   })
+
+  it('renders a read-only map without a stop-selection action', async () => {
+    Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true })
+    Object.defineProperty(SVGSVGElement.prototype, 'createSVGRect', { configurable: true, value: () => ({}) })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    const { default: L } = await import('leaflet')
+    const fitBounds = vi.spyOn(L.Map.prototype, 'fitBounds')
+    const { default: TravelMap } = await import('../src/TravelMap')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const stops: MapStop[] = [{ id: 'a', name: 'Kochi', lat: 10, lng: 76, source: 'manual' }]
+    await act(async () => root.render(createElement(TravelMap, { data: { segments: [], stops }, selected: null, focus: null })))
+    expect(container.querySelector('[aria-label="Travel map showing visited places."]')).not.toBeNull()
+    const map = fitBounds.mock.contexts[0] as InstanceType<typeof L.Map>
+    expect(() => map.fire('click', { latlng: L.latLng(10, 76) })).not.toThrow()
+    expect(container.textContent).toContain('Zoom to visited places')
+    await act(async () => root.unmount())
+  })
 })

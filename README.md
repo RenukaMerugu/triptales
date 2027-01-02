@@ -1,6 +1,6 @@
 # TripTales
 
-A travel-journal application in development. Email authentication, private trip management, photo memories, and travel maps are available once Supabase is configured. Sharing is not yet implemented.
+A travel-journal application in development. Email authentication, trip management, photo memories, travel maps, and optional public sharing are available once Supabase is configured.
 
 ## Getting started
 
@@ -29,13 +29,13 @@ npm install
 
 In the Supabase dashboard, open **SQL Editor**, create a new query, and run the contents of [the trips migration](supabase/migrations/20261231120000_create_trips.sql) once. It creates the trips table, grants the authenticated role only the required operations, and applies owner-only row-level security policies. It is intended for a project that does not already have a `public.trips` table; if one exists, review it rather than running this migration over it. Running SQL manually does not record it in Supabase's migration history; reconcile the history before using the Supabase CLI to apply migrations.
 
-After running the migration, sign in and create a trip from the dashboard. Each trip can have a title, destination, optional dates and description. Trips are private; sharing is not yet available. Deleting a trip is permanent.
+After running the migration, sign in and create a trip from the dashboard. Each trip can have a title, destination, optional dates and description. Trips are private by default. Deleting a trip is permanent.
 
 ### Set up private photo memories
 
 After applying the trips migration, run [the photo memories migration](supabase/migrations/20261231133000_create_photo_memories.sql) once in the Supabase SQL Editor. It creates a private `trip-photos` bucket, a memories table, and owner-only database and storage policies. It is intended for a project without an existing `public.memories` table or `trip-photos` bucket. As with the trips migration, manual execution is not recorded in Supabase's migration history.
 
-Open a trip from the dashboard and click **Add photos** to add JPEG, PNG, or WebP photos up to 5 MB each, and add or edit captions, locations, and dates. The same optional details apply to every image selected in one upload. Photos are downloaded with the signed-in user's credentials rather than made public. Photo files retain their original metadata, including any location embedded by the camera.
+Open a trip from the dashboard and click **Add photos** to add JPEG, PNG, or WebP photos up to 5 MB each, and add or edit captions, locations, and dates. The same optional details apply to every image selected in one upload. Photo files retain their original metadata, including any location embedded by the camera.
 
 Remove all photo memories before deleting a trip or its user account. Deleting a memory removes its photo first; if a connection fails partway through, the memory may remain without a photo and can be removed again. Failed uploads can also leave a memory without a photo; remove that memory before retrying. Storage and database operations are separate, so interruptions or simultaneous requests can require manual cleanup. Review any existing storage policies to ensure none grants broader access to the bucket.
 
@@ -43,9 +43,9 @@ Remove all photo memories before deleting a trip or its user account. Deleting a
 
 After applying the trips migration, run [the trip maps migration](supabase/migrations/20261231140000_create_trip_maps.sql) once in the Supabase SQL Editor. It creates an owner-only map table; it is intended for a project without an existing `public.trip_maps` table. As with the other migrations, SQL Editor does not record this execution in Supabase's migration history.
 
-The forms stay hidden until needed: use **Add a stop** or **Import GPX track** (choosing a search result or clicking the map also opens the stop form). Once a trip has stops, use **Show visited places** to see or remove them. The map zooms to your saved places; after moving around, use **Zoom to my places** to return.
+The stop form stays hidden until needed: use **Add a stop** (choosing a search result or clicking the map also opens it). Once a trip has stops, use **Show visited places** to see or remove them. The map zooms to your saved places; after moving around, use **Zoom to my places** to return.
 
-Open a trip to import a GPX 1.0 or 1.1 recorded track (up to 5 MB and 20,000 track points). Track segments remain separate. GPX waypoints become named stops; planned GPX routes are not supported. Search for a place and choose a result, click the map, or enter coordinates to add a stop. Selecting a result fills the stop form; click **Add stop** to save it. Replacing or removing a GPX track replaces or removes its imported waypoints, but keeps manual stops. Up to 200 stops may be saved per trip.
+Search for a place and choose a result, click the map, or enter coordinates to add a stop. Selecting a result fills the stop form; click **Add stop** to save it. Up to 200 stops may be saved per trip. Previously imported GPX tracks and waypoints remain visible and can be removed; new GPX imports are no longer available.
 
 Dashed straight lines connect manually added stops in the order they were added; they are visual connections, not roads or recorded routes. GPX waypoints are not included in these connections, and recorded GPX tracks appear separately.
 
@@ -60,6 +60,16 @@ Set `VITE_MAPTILER_API_KEY` before starting Vite or building to use [MapTiler pl
 Without a MapTiler key, `VITE_PLACE_SEARCH_URL` selects a Photon-compatible `/api/` endpoint you operate or are authorized to use. For occasional local development searches only, TripTales otherwise uses the [Photon demo server](https://github.com/komoot/photon#demo-server), which is not suitable for regular or production use. Without either provider, production search is unavailable. `VITE_MAP_TILE_URL` can optionally select another compatible tile provider; check its terms and update attribution when changing providers. The default OpenStreetMap tile server is best-effort and subject to its [usage policy](https://operations.osmfoundation.org/policies/tiles/); use an appropriate provider when usage grows.
 
 For deployment, set the same two environment variables in the hosting provider and add the deployed `/login` and `/reset-password` URLs to Supabase's redirect allow list. Set the production Site URL appropriately. These values are included in the frontend build.
+
+### Enable public sharing
+
+After applying all three migrations above, run [the public sharing migration](supabase/migrations/20270101120000_public_trip_sharing.sql) once in Supabase SQL Editor **before deploying the updated app**. Existing trips remain private. The migration requires the private `trip-photos` bucket and Supabase's `storage.allow_only_operation(text)` helper; it fails rather than weakening storage restrictions if either is missing. Do not remove that check or use a public bucket. Manual SQL Editor execution is not recorded in migration history. Review all existing database and storage policies: additional permissive policies can expose private content or permit operations beyond these migrations.
+
+Open a trip and use **Make public** to publish it. Public stories appear under **Explore** and can be opened using the public link, without signing in. The owner can make a trip private again; only the owner can edit it. A public story includes all trip details, photos and original photo metadata, map coordinates, and subsequent changes. Public photo paths include the owner's account ID. Previously downloaded files or copied information cannot be recalled. Remove sensitive content before publishing.
+
+The public map displays saved tracks and straight connections between manual stops. Suggested driving routes are not saved and are not requested on public stories. Map tiles still reveal the area viewed and the visitor's IP address to the tile provider.
+
+Before sharing real data, verify the migration in the actual Supabase project with non-sensitive sample data: check a private trip, its memories, map and photos cannot be read from a second account or a signed-out browser; publish it and check both can view them but cannot edit; make it private and check fresh reads and downloads are denied. Also verify a non-owner cannot create signed photo URLs or list photo objects. Existing signed URLs or previously downloaded copies may remain usable. This database and storage access test has not yet been performed.
 
 The dashboard route guard is a user-interface control, not a database security boundary. The trips table relies on its database grants and row-level security policies; future user data and storage must also have appropriate policies.
 

@@ -13,6 +13,7 @@ export type Database = {
           start_date: string | null
           end_date: string | null
           created_at: string
+          is_public: boolean
         }
         Insert: {
           id?: string
@@ -23,6 +24,7 @@ export type Database = {
           start_date?: string | null
           end_date?: string | null
           created_at?: string
+          is_public?: boolean
         }
         Update: {
           title?: string
@@ -30,6 +32,7 @@ export type Database = {
           description?: string
           start_date?: string | null
           end_date?: string | null
+          is_public?: boolean
         }
         Relationships: []
       }

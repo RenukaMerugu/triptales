@@ -43,7 +43,7 @@ export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
     <section className="trip-form-panel" aria-labelledby="trip-form-title">
       <p className="eyebrow">{trip ? 'Update your journey' : 'A new adventure'}</p>
       <h2 className="serif" id="trip-form-title">{trip ? 'Edit your trip.' : 'Start a new story.'}</h2>
-      <p className="auth-description">Your trip is private and visible only to you.</p>
+      <p className="auth-description">{trip ? (trip.is_public ? 'This trip is public; your changes will be visible to everyone.' : 'This trip is private and visible only to you.') : 'New trips are private until you choose to share them.'}</p>
       <form className="auth-form trip-form" onSubmit={submit}>
         <label>Trip title
           <input name="title" defaultValue={trip?.title} maxLength={120} required autoFocus />

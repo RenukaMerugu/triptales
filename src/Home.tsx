@@ -14,6 +14,7 @@ export default function Home() {
         <a href="#about">About</a>
       </div>
       <div className="nav-actions">
+        <Link className="nav-sign-in" to="/explore">Explore</Link>
         {!session && <Link className="nav-sign-in" to="/login">Sign in</Link>}
         <Link className="button nav-cta" to={session ? '/dashboard' : '/register'}>{session ? 'Dashboard' : 'Get started'} <span aria-hidden="true">↗</span></Link>
       </div>

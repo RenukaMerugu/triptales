@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Memory, MemoryInput } from './database.types'
-import { supabase } from './supabase'
+import MemoryPhoto from './MemoryPhoto'
 
 type Props = {
   memory: Memory
@@ -11,35 +11,7 @@ type Props = {
 }
 
 export default function MemoryCard({ memory, busy, onSave, onDelete }: Props) {
-  const [imageUrl, setImageUrl] = useState('')
-  const [imageError, setImageError] = useState('')
   const [editing, setEditing] = useState(false)
-
-  useEffect(() => {
-    let active = true
-    let objectUrl = ''
-    async function loadPhoto() {
-      if (!supabase) {
-        setImageError('Photo storage is unavailable.')
-        return
-      }
-      try {
-        const { data, error } = await supabase.storage.from('trip-photos').download(memory.image_path)
-        if (error) throw new Error(error.message)
-        if (active) {
-          objectUrl = URL.createObjectURL(data)
-          setImageUrl(objectUrl)
-        }
-      } catch {
-        if (active) setImageError('Photo unavailable. If the upload failed, remove this memory and try again.')
-      }
-    }
-    void loadPhoto()
-    return () => {
-      active = false
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [memory.image_path])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,9 +26,7 @@ export default function MemoryCard({ memory, busy, onSave, onDelete }: Props) {
 
   return (
     <article className="memory-card">
-      {imageUrl ? <img className="memory-photo" src={imageUrl} alt={memory.caption || 'Travel memory'} onError={() => { setImageError('This photo could not be displayed.'); setImageUrl('') }} /> : (
-        <div className="memory-photo-placeholder" role={imageError ? 'alert' : 'status'}>{imageError || 'Loading photo…'}</div>
-      )}
+      <MemoryPhoto path={memory.image_path} caption={memory.caption} />
       <div className="memory-content">
         {editing ? (
           <form className="auth-form memory-edit" onSubmit={submit}>

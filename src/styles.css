@@ -198,10 +198,12 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
 }
 @media (max-width: 600px) {
   .wrap { width: calc(100% - 40px); }
-  .site-header { height: 70px; }
+  .site-header { height: auto; min-height: 70px; }
+  .nav { min-height: 70px; height: auto; flex-wrap: wrap; gap: 8px; padding-block: 12px; }
   .nav-links { display: none; }
   .nav-cta { min-height: 38px; padding-inline: 13px; }
   .nav-actions { gap: 12px; }
+  .auth-header { flex-wrap: wrap; padding-block: 12px; }
   .auth-card { padding: 32px 24px; }
   .auth-main { padding-top: 35px; }
   .dashboard { padding-top: 45px; }

@@ -44,7 +44,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
       setLoadingTrips(true)
       setLoadError('')
       try {
-        const { data, error: queryError } = await supabase.from('trips').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+        const { data, error: queryError } = await supabase.from('trips').select('id,user_id,title,destination,description,start_date,end_date,created_at,is_public').eq('user_id', userId).order('created_at', { ascending: false })
         if (queryError) throw new Error(queryError.message)
         if (active) setTrips(data)
       } catch (caught) {
@@ -144,7 +144,10 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
     <div className="auth-shell">
       <header className="auth-header wrap">
         <Link className="logo" to="/" aria-label="TripTales home"><span className="logo-mark" aria-hidden="true">t</span> TripTales<span className="logo-dot">.</span></Link>
-        <button className="text-link sign-out" type="button" onClick={signOut} disabled={busy}>Sign out <span aria-hidden="true">↗</span></button>
+        <div className="nav-actions">
+          <Link className="text-link" to="/explore">Explore stories</Link>
+          <button className="text-link sign-out" type="button" onClick={signOut} disabled={busy}>Sign out <span aria-hidden="true">↗</span></button>
+        </div>
       </header>
       <main className="dashboard wrap">
         <div className="dashboard-heading">
@@ -171,7 +174,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
         <section className="journeys" aria-labelledby="journeys-title">
           <div className="journeys-heading">
             <div><p className="eyebrow">Your collection</p><h2 className="serif" id="journeys-title">My journeys<span className="logo-dot">.</span></h2></div>
-            <p className="journeys-private">✳ &nbsp; Private to you</p>
+            <p className="journeys-private">✳ &nbsp; You control who can see each trip</p>
           </div>
           {loadingTrips ? <p className="auth-description" role="status">Loading your journeys…</p> : loadError ? (
             <div>
@@ -192,6 +195,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
                   <p className="eyebrow">{trip.destination}</p>
                   <h3 className="serif">{trip.title}</h3>
                   <p className="trip-dates">{tripDates(trip)}</p>
+                  <p className="trip-dates">{trip.is_public ? 'Public' : 'Private'}</p>
                   {trip.description && <p className="trip-description">{trip.description}</p>}
                   <div className="trip-card-actions">
                     <Link className="trip-action" to={`/trips/${trip.id}`}>Open <span className="sr-only">{trip.title}</span></Link>
