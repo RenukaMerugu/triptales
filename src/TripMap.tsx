@@ -3,13 +3,14 @@ import type { FormEvent } from 'react'
 import { MAX_GPX_BYTES, MAX_STOPS, parseGpx, validateMapData, validCoordinates } from './mapData'
 import type { Coordinate, MapData } from './mapData'
 import TravelMap from './TravelMap'
-import { parsePlaceResults } from './placeSearch'
+import { parsePlaceResults, searchMapTiler } from './placeSearch'
 import type { PlaceResult } from './placeSearch'
 import { supabase } from './supabase'
 import { fetchRoute } from './routing'
 
 const emptyMap: MapData = { segments: [], stops: [] }
 const searchEndpoint = import.meta.env.VITE_PLACE_SEARCH_URL || (import.meta.env.DEV ? 'https://photon.komoot.io/api/' : '')
+const mapTilerKey = (import.meta.env.VITE_MAPTILER_API_KEY || '').trim()
 const routingEndpoint = import.meta.env.VITE_ROUTING_URL || (import.meta.env.DEV ? 'https://router.project-osrm.org/route/v1/driving/' : '')
 
 function message(error: unknown) {
@@ -205,21 +206,25 @@ export default function TripMap({ tripId }: { tripId: string }) {
       setSearchError('Enter a place to search.')
       return
     }
-    if (!searchEndpoint) {
+    if (!mapTilerKey && !searchEndpoint) {
       setSearchError('Place search is not configured. You can still select a location on the map.')
       return
     }
     setSearching(true)
     try {
-      const url = new URL(searchEndpoint)
-      url.searchParams.set('q', text)
-      url.searchParams.set('limit', '5')
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`Place search is unavailable (HTTP ${response.status}). Please try again later.`)
-      setPlaces(parsePlaceResults(await response.json()))
+      if (mapTilerKey) {
+        setPlaces(await searchMapTiler(text, mapTilerKey))
+      } else {
+        const url = new URL(searchEndpoint)
+        url.searchParams.set('q', text)
+        url.searchParams.set('limit', '5')
+        const response = await fetch(url)
+        if (!response.ok) throw new Error(`Place search is unavailable (HTTP ${response.status}). Please try again later.`)
+        setPlaces(parsePlaceResults(await response.json()))
+      }
       setSearched(true)
     } catch (caught) {
-      setSearchError(message(caught))
+      setSearchError(caught instanceof TypeError ? 'Could not reach place search. Check your connection or try again later.' : message(caught))
     } finally {
       setSearching(false)
     }
@@ -252,6 +257,7 @@ export default function TripMap({ tripId }: { tripId: string }) {
             <label>Find a place <input value={query} onChange={event => { setQuery(event.target.value); setPlaces([]); setSearched(false); setSearchError('') }} placeholder="e.g. Kochi, Kerala" maxLength={200} disabled={searching} required /></label>
             <button className="button dashboard-create" type="submit" disabled={searching || busy}>{searching ? 'Searching…' : 'Search'}</button>
           </form>
+          {mapTilerKey && <p className="field-hint">Place search: © <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>}
           {searchError && <p className="form-message form-error" role="alert">{searchError}</p>}
           {searched && places.length === 0 && <p className="field-hint" role="status">No places found. Try a different search.</p>}
           {places.length > 0 && <ul className="place-results" aria-label="Place search results">{places.map((place, index) => <li key={`${place.label}-${index}`}><button type="button" onClick={() => choosePlace(place)} disabled={busy}>{place.label}</button></li>)}</ul>}
