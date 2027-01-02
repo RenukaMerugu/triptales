@@ -59,30 +59,6 @@ function MemoriesPage({ tripId, userId }: { tripId: string; userId: string }) {
     return () => { active = false }
   }, [tripId, userId, reload])
 
-  async function changeVisibility(makePublic: boolean) {
-    if (makePublic && !window.confirm('Make this trip public? Anyone can find it and see all trip details, photos (including original file metadata), and exact map locations. Photo paths include your account ID. Future changes will also be public. Copies saved by others cannot be recalled.')) return
-    if (!supabase) {
-      setError('Supabase is unavailable.')
-      return
-    }
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      const { data, error: updateError } = await supabase.from('trips')
-        .update({ is_public: makePublic }).eq('id', tripId).eq('user_id', userId).select().maybeSingle()
-      if (updateError) throw new Error(updateError.message)
-      if (!data) throw new Error('This trip could not be found or is no longer available.')
-      setTrip(data)
-      setNotice(makePublic ? 'Your trip is public.' : 'Your trip is private. Previously saved copies cannot be recalled.')
-    } catch (caught) {
-      setError(`Could not confirm the visibility change: ${message(caught)}. Check the current status before sharing.`)
-      setReload(value => value + 1)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) {
@@ -200,18 +176,8 @@ function MemoriesPage({ tripId, userId }: { tripId: string; userId: string }) {
             <p className="eyebrow">{trip.destination}</p>
             <h1 className="serif">{trip.title}<span className="logo-dot">.</span></h1>
             {trip.description && <p className="auth-description trip-intro">{trip.description}</p>}
-            <section className="trip-form-panel" aria-labelledby="sharing-title">
-              <h2 className="serif" id="sharing-title">Sharing</h2>
-              <p className="auth-description">This trip is <strong>{trip.is_public ? 'public' : 'private'}</strong>. {trip.is_public ? 'Anyone can find it and view its details, photos, and map. New changes are public too.' : 'Only you can see it.'}</p>
-              {trip.is_public && <>
-                <p className="auth-description">People may have saved copies that cannot be recalled after you make the trip private.</p>
-                <label className="auth-form">Public link <input readOnly value={`${window.location.origin}/stories/${trip.id}`} onFocus={event => event.currentTarget.select()} /></label>
-                <Link className="trip-action" to={`/stories/${trip.id}`}>View public story</Link>
-              </>}
-              <div className="map-actions">
-                <button className="trip-action" type="button" onClick={() => void changeVisibility(!trip.is_public)} disabled={busy}>{trip.is_public ? 'Make private' : 'Make public'}</button>
-              </div>
-            </section>
+            <p className="auth-description">This trip is {trip.is_public ? 'public' : 'private'}. Change its visibility by editing the trip on your dashboard.</p>
+            {trip.is_public && <Link className="trip-action" to={`/stories/${trip.id}`}>View and share public story</Link>}
             <TripMap tripId={tripId} />
             {error && <p className="form-message form-error" role="alert">{error}</p>}
             {notice && <p className="form-message form-success" role="status">{notice}</p>}

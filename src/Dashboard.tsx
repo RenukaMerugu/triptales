@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
-import type { Trip, TripInput } from './database.types'
+import type { TravelerProfile, Trip, TripInput } from './database.types'
+import ProfileForm from './ProfileForm'
+import ProfilePhoto from './ProfilePhoto'
+import { PublicTravelers } from './PublicTravelers'
 import { configError, supabase } from './supabase'
 import TripForm from './TripForm'
 
@@ -30,6 +33,38 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Trip | null>(null)
   const [reload, setReload] = useState(0)
+  const [profile, setProfile] = useState<TravelerProfile | null>(null)
+  const [loadingProfile, setLoadingProfile] = useState(true)
+  const [profileError, setProfileError] = useState('')
+  const [profileReload, setProfileReload] = useState(0)
+  const [showProfile, setShowProfile] = useState(false)
+  const [publicReload, setPublicReload] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    async function loadProfile() {
+      if (!supabase) {
+        if (active) { setProfileError('Supabase is unavailable.'); setLoadingProfile(false) }
+        return
+      }
+      setLoadingProfile(true)
+      setProfileError('')
+      try {
+        const { data, error: queryError } = await supabase.from('traveler_profiles').select('*').eq('user_id', userId).maybeSingle()
+        if (queryError) throw new Error(queryError.message)
+        if (active) {
+          setProfile(data)
+          setShowProfile(!data?.profile_complete)
+        }
+      } catch (caught) {
+        if (active) setProfileError(errorMessage(caught))
+      } finally {
+        if (active) setLoadingProfile(false)
+      }
+    }
+    void loadProfile()
+    return () => { active = false }
+  }, [userId, profileReload])
 
   useEffect(() => {
     let active = true
@@ -91,9 +126,9 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
     setNotice('')
     try {
       if (editing) {
-        const { data, error: updateError } = await supabase.from('trips').update(input).eq('id', editing.id).eq('user_id', userId).select().maybeSingle()
+        const { data, error: updateError } = await supabase.from('trips').update(input).eq('id', editing.id).eq('user_id', userId).eq('is_public', editing.is_public).select().maybeSingle()
         if (updateError) throw new Error(updateError.message)
-        if (!data) throw new Error('This trip could not be found or is no longer available.')
+        if (!data) throw new Error('This trip was not found or its visibility changed in another session.')
         setTrips(current => current.map(trip => trip.id === data.id ? data : trip))
         setNotice('Your trip was updated.')
       } else {
@@ -104,8 +139,11 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
       }
       setShowForm(false)
       setEditing(null)
+      setPublicReload(value => value + 1)
     } catch (caught) {
-      setError(errorMessage(caught))
+      setError(`Could not confirm the trip was saved: ${errorMessage(caught)}. Check the current trip, then close and reopen the form before trying again.`)
+      setReload(value => value + 1)
+      setPublicReload(value => value + 1)
     } finally {
       setBusy(false)
     }
@@ -133,6 +171,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
         setEditing(null)
       }
       setNotice('Your trip was deleted.')
+      setPublicReload(value => value + 1)
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {
@@ -156,11 +195,31 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
             <h1 className="serif">Welcome to <em>TripTales.</em></h1>
             {email && <p className="auth-description">Signed in as {email}.</p>}
           </div>
-          {!showForm && <button className="button dashboard-create" type="button" onClick={() => openForm(null)} disabled={busy || loadingTrips || Boolean(loadError)}>New trip <span aria-hidden="true">＋</span></button>}
+          {!showForm && <button className="button dashboard-create" type="button" onClick={() => openForm(null)} disabled={busy || loadingTrips || Boolean(loadError) || loadingProfile || Boolean(profileError) || !profile?.profile_complete}>Add your trip <span aria-hidden="true">＋</span></button>}
         </div>
 
         {error && <p className="form-message form-error" role="alert">{error}</p>}
         {notice && <p className="form-message form-success" role="status">{notice}</p>}
+        {loadingProfile ? <p className="auth-description" role="status">Loading your profile…</p> : profileError ? <div>
+          <p className="form-message form-error" role="alert">Could not load your profile: {profileError}</p>
+          <button className="trip-action" type="button" onClick={() => setProfileReload(value => value + 1)}>Try again</button>
+        </div> : profile?.profile_complete && !showProfile ? <div className="traveler-heading">
+          <ProfilePhoto path={profile.avatar_path} name={profile.display_name} />
+          <span>{profile.display_name}</span>
+          <button className="trip-action" type="button" onClick={() => setShowProfile(true)}>Edit profile</button>
+        </div> : null}
+        {showProfile && !loadingProfile && !profileError && <ProfileForm
+          userId={userId}
+          profile={profile}
+          onSaved={(saved, warning) => {
+            setProfile(saved)
+            setShowProfile(false)
+            setPublicReload(value => value + 1)
+            if (warning) setError(warning)
+            else setNotice('Your profile was saved.')
+          }}
+          onCancel={profile?.profile_complete ? () => setShowProfile(false) : undefined}
+        />}
         {showForm && (
           <TripForm
             key={editing?.id ?? 'new'}
@@ -170,6 +229,11 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
             onCancel={() => { setShowForm(false); setEditing(null); setError('') }}
           />
         )}
+
+        <section className="journeys" aria-labelledby="public-trips-title">
+          <div className="journeys-heading"><div><p className="eyebrow">Shared journeys</p><h2 className="serif" id="public-trips-title">Public trips<span className="logo-dot">.</span></h2></div></div>
+          <PublicTravelers refreshKey={publicReload} />
+        </section>
 
         <section className="journeys" aria-labelledby="journeys-title">
           <div className="journeys-heading">
@@ -186,7 +250,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
               <span className="dashboard-symbol" aria-hidden="true">✳</span>
               <h2 className="serif">Every story starts somewhere.</h2>
               <p>Your journeys will live here. Start with a place you love.</p>
-              {!showForm && <button className="text-link trip-action" type="button" onClick={() => openForm(null)} disabled={busy}>Create your first trip <span aria-hidden="true">→</span></button>}
+              {!showForm && <button className="text-link trip-action" type="button" onClick={() => openForm(null)} disabled={busy || loadingProfile || Boolean(profileError) || !profile?.profile_complete}>Create your first trip <span aria-hidden="true">→</span></button>}
             </div>
           ) : (
             <div className="trip-grid">
@@ -199,7 +263,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
                   {trip.description && <p className="trip-description">{trip.description}</p>}
                   <div className="trip-card-actions">
                     <Link className="trip-action" to={`/trips/${trip.id}`}>Open <span className="sr-only">{trip.title}</span></Link>
-                    <button className="trip-action" type="button" onClick={() => openForm(trip)} disabled={busy}>Edit <span className="sr-only">{trip.title}</span></button>
+                    <button className="trip-action" type="button" onClick={() => openForm(trip)} disabled={busy || loadingProfile || Boolean(profileError) || !profile?.profile_complete}>Edit <span className="sr-only">{trip.title}</span></button>
                     <button className="trip-action trip-delete" type="button" onClick={() => void deleteTrip(trip)} disabled={busy}>Delete <span className="sr-only">{trip.title}</span></button>
                   </div>
                 </article>

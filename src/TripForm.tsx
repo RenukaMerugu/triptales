@@ -11,6 +11,7 @@ type Props = {
 
 export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
   const [validationError, setValidationError] = useState('')
+  const [isPublic, setIsPublic] = useState(trip?.is_public ?? false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -29,6 +30,7 @@ export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
       setValidationError('The end date must be on or after the start date.')
       return
     }
+    if (isPublic && !trip?.is_public && !window.confirm('Make this trip public? Anyone can find it and see all trip details, photos (including original file metadata), and exact map locations. Photo paths include your account ID. Future changes will also be public. Copies saved by others cannot be recalled.')) return
     setValidationError('')
     await onSave({
       title,
@@ -36,6 +38,7 @@ export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
       description,
       start_date: startDate || null,
       end_date: endDate || null,
+      is_public: isPublic,
     })
   }
 
@@ -43,7 +46,7 @@ export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
     <section className="trip-form-panel" aria-labelledby="trip-form-title">
       <p className="eyebrow">{trip ? 'Update your journey' : 'A new adventure'}</p>
       <h2 className="serif" id="trip-form-title">{trip ? 'Edit your trip.' : 'Start a new story.'}</h2>
-      <p className="auth-description">{trip ? (trip.is_public ? 'This trip is public; your changes will be visible to everyone.' : 'This trip is private and visible only to you.') : 'New trips are private until you choose to share them.'}</p>
+      <p className="auth-description">{isPublic ? 'This trip will be public and visible to everyone.' : 'This trip will be private and visible only to you.'}</p>
       <form className="auth-form trip-form" onSubmit={submit}>
         <label>Trip title
           <input name="title" defaultValue={trip?.title} maxLength={120} required autoFocus />
@@ -62,6 +65,12 @@ export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
         <label>Description <span className="field-hint">Optional</span>
           <textarea name="description" rows={4} maxLength={5000} defaultValue={trip?.description ?? ''} />
         </label>
+        <fieldset className="visibility-options">
+          <legend>Who can see this trip?</legend>
+          <label><input type="radio" name="visibility" value="private" checked={!isPublic} onChange={() => setIsPublic(false)} /> Private — only you</label>
+          <label><input type="radio" name="visibility" value="public" checked={isPublic} onChange={() => setIsPublic(true)} /> Public — anyone</label>
+          <p className="field-hint">{isPublic ? 'Your name, trip details, photos and map locations will be public, including future changes.' : 'If this trip was public before, previously saved copies cannot be recalled.'}</p>
+        </fieldset>
         {validationError && <p className="form-message form-error" role="alert">{validationError}</p>}
         <div className="trip-form-actions">
           <button className="button" type="submit" disabled={busy}>{busy ? 'Saving…' : trip ? 'Save changes' : 'Create trip'} <span aria-hidden="true">→</span></button>

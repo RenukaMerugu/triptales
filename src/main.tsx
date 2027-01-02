@@ -5,7 +5,7 @@ import { AuthProvider } from './AuthContext'
 import AuthPage from './AuthPage'
 import Dashboard from './Dashboard'
 import Home from './Home'
-import { Explore, PublicStory } from './PublicStories'
+import { Explore, PublicStory, TravelerPage } from './PublicStories'
 import TripDetails from './TripDetails'
 import './styles.css'
 
@@ -21,6 +21,7 @@ function App() {
           <Route path="/reset-password" element={<AuthPage key="reset" mode="reset" />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/explore" element={<Explore />} />
+          <Route path="/travelers/:travelerId" element={<TravelerPage />} />
           <Route path="/stories/:tripId" element={<PublicStory />} />
           <Route path="/trips/:tripId" element={<TripDetails />} />
           <Route

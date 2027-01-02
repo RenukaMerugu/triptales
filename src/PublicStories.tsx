@@ -5,6 +5,7 @@ import type { Memory, Trip } from './database.types'
 import type { MapData } from './mapData'
 import { validateMapData } from './mapData'
 import MemoryPhoto from './MemoryPhoto'
+import { PublicTravelers, TravelerTrips } from './PublicTravelers'
 import { configError, supabase } from './supabase'
 import TravelMap from './TravelMap'
 
@@ -31,45 +32,17 @@ function TripDates({ trip }: { trip: PublicTrip }) {
 }
 
 export function Explore() {
-  const [trips, setTrips] = useState<PublicTrip[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let active = true
-    async function load() {
-      if (!supabase) {
-        if (active) { setError(configError || 'Supabase is unavailable.'); setLoading(false) }
-        return
-      }
-      try {
-        const { data, error: queryError } = await supabase.from('trips').select(tripFields).eq('is_public', true).order('created_at', { ascending: false })
-        if (queryError) throw new Error(queryError.message)
-        if (active) setTrips(data)
-      } catch (caught) {
-        if (active) setError(message(caught))
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => { active = false }
-  }, [])
-
   return <PublicLayout>
     <p className="eyebrow">Shared journeys</p>
     <h1 className="serif">Explore stories<span className="logo-dot">.</span></h1>
     <p className="auth-description">Discover trips their owners chose to share publicly.</p>
-    {loading ? <p role="status">Loading stories…</p> : error ? <p className="form-message form-error" role="alert">Could not load stories: {error}</p> : trips.length === 0 ? (
-      <p className="auth-description">No public stories yet.</p>
-    ) : <div className="trip-grid">{trips.map(trip => <article className="trip-card" key={trip.id}>
-      <p className="eyebrow">{trip.destination}</p>
-      <h2 className="serif">{trip.title}</h2>
-      <TripDates trip={trip} />
-      {trip.description && <p className="trip-description">{trip.description}</p>}
-      <Link className="trip-action" to={`/stories/${trip.id}`}>Read story <span className="sr-only">{trip.title}</span></Link>
-    </article>)}</div>}
+    <PublicTravelers />
   </PublicLayout>
+}
+
+export function TravelerPage() {
+  const { travelerId } = useParams()
+  return <PublicLayout>{travelerId ? <TravelerTrips travelerId={travelerId} /> : <p role="alert">This traveler is unavailable.</p>}</PublicLayout>
 }
 
 export function PublicStory() {

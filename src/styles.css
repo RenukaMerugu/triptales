@@ -143,6 +143,18 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
 .trip-form { margin-top: 24px; }
 .trip-form textarea { width: 100%; padding: 12px 13px; border: 1px solid #d5ddd3; border-radius: 4px; background: white; color: var(--ink); font: inherit; font-size: 15px; resize: vertical; }
 .trip-form textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.visibility-options { display: grid; gap: 12px; margin: 0; padding: 18px; border: 1px solid var(--line); }
+.visibility-options legend { padding: 0 5px; font-size: 12px; font-weight: 700; }
+.auth-form .visibility-options label, .auth-form .checkbox-label { display: flex; align-items: center; gap: 10px; }
+.auth-form .visibility-options input, .auth-form .checkbox-label input { width: auto; min-height: auto; }
+.visibility-options p { margin: 0; line-height: 1.6; }
+.traveler-groups { display: grid; gap: 38px; }
+.traveler-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 22px 0; }
+.traveler-heading h3 { margin: 0; font-size: 26px; }
+.traveler-heading h3 a { text-decoration: none; }
+.traveler-heading h3 a:hover { color: var(--orange); }
+.profile-photo { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 50%; object-fit: cover; background: #eaf0e7; }
+.profile-placeholder { display: grid; place-items: center; color: var(--green); font-family: var(--serif); font-size: 24px; }
 .trip-date-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .trip-form-actions, .trip-card-actions { display: flex; align-items: center; gap: 24px; }
 .trip-action { padding: 0; border: 0; background: none; color: var(--green); font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -208,6 +220,8 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
   .auth-main { padding-top: 35px; }
   .dashboard { padding-top: 45px; }
   .dashboard-heading { align-items: start; flex-direction: column; }
+  .journeys-heading { flex-wrap: wrap; }
+  .journeys-private { white-space: normal; }
   .journeys { margin-top: 50px; }
   .trip-form-panel { padding: 24px 20px; }
   .trip-date-fields, .trip-grid, .memory-grid { grid-template-columns: 1fr; }

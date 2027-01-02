@@ -10,8 +10,6 @@ const fixtures = vi.hoisted(() => ({
   memories: [] as Array<Record<string, unknown>>,
   maps: [] as Array<Record<string, unknown>>,
   calls: [] as string[],
-  updates: [] as Array<Record<string, unknown>>,
-  updateError: false,
 }))
 
 vi.mock('../src/AuthContext', () => ({
@@ -27,23 +25,19 @@ vi.mock('../src/MemoryPhoto', () => ({
 vi.mock('../src/supabase', () => ({
   configError: '',
   supabase: {
+    async rpc(_name: string, args: { traveler?: string }) {
+      fixtures.calls.push('public_traveler_trips')
+      return { data: fixtures.trips.filter(trip => trip.is_public && (!args.traveler || trip.traveler_id === args.traveler)), error: null }
+    },
     from(table: string) {
       fixtures.calls.push(table)
       const filters: Array<[string, unknown]> = []
-      let update: Record<string, unknown> | null = null
       const query = {
         select() { return query },
         eq(column: string, value: unknown) { filters.push([column, value]); return query },
-        update(values: Record<string, unknown>) { update = values; fixtures.updates.push(values); return query },
         async order() { return { data: rows(), error: null } },
         async maybeSingle() {
-          let row = rows()[0] ?? null
-          if (update && fixtures.updateError) return { data: null, error: { message: 'Update failed' } }
-          if (row && update) {
-            Object.assign(row, update)
-            row = { ...row }
-          }
-          return { data: row, error: null }
+          return { data: rows()[0] ?? null, error: null }
         },
       }
       function rows() {
@@ -61,14 +55,14 @@ let container: HTMLDivElement
 beforeEach(() => {
   Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true })
   fixtures.trips = [
-    { id: 'public', user_id: 'owner', title: 'Kerala', destination: 'India', description: 'A journey', start_date: null, end_date: null, created_at: '2027-01-01', is_public: true },
+    { id: 'public', user_id: 'owner', title: 'Kerala', destination: 'India', description: 'A journey', start_date: null, end_date: null, created_at: '2027-01-01', is_public: true, traveler_id: 'traveler-1', display_name: 'Renuka', avatar_path: null },
+    { id: 'public-2', user_id: 'owner', title: 'Goa', destination: 'India', description: '', start_date: null, end_date: null, created_at: '2027-01-01', is_public: true, traveler_id: 'traveler-1', display_name: 'Renuka', avatar_path: null },
+    { id: 'public-3', user_id: 'other', title: 'Paris', destination: 'France', description: '', start_date: null, end_date: null, created_at: '2027-01-01', is_public: true, traveler_id: 'traveler-2', display_name: 'Priya', avatar_path: null },
     { id: 'private', user_id: 'owner', title: 'Secret trip', destination: 'Somewhere', description: '', start_date: null, end_date: null, created_at: '2027-01-01', is_public: false },
   ]
   fixtures.memories = [{ id: 'memory', trip_id: 'public', image_path: 'owner/public/photo', caption: 'Sunrise', location: 'Kochi', taken_on: null, created_at: '2027-01-01' }]
   fixtures.maps = [{ trip_id: 'public', data: { segments: [], stops: [{ id: 'stop', name: 'Kochi', lat: 10, lng: 76, source: 'manual' }] } }]
   fixtures.calls = []
-  fixtures.updates = []
-  fixtures.updateError = false
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -81,12 +75,13 @@ afterEach(async () => {
 })
 
 async function renderRoute(path: string) {
-  const { Explore, PublicStory } = await import('../src/PublicStories')
+  const { Explore, PublicStory, TravelerPage } = await import('../src/PublicStories')
   const { default: TripDetails } = await import('../src/TripDetails')
   await act(async () => root.render(createElement(MemoryRouter, { initialEntries: [path] },
     createElement(Routes, null,
       createElement(Route, { path: '/explore', element: createElement(Explore) }),
       createElement(Route, { path: '/stories/:tripId', element: createElement(PublicStory) }),
+      createElement(Route, { path: '/travelers/:travelerId', element: createElement(TravelerPage) }),
       createElement(Route, { path: '/trips/:tripId', element: createElement(TripDetails) }),
     ),
   )))
@@ -96,7 +91,12 @@ describe('public trip sharing', () => {
   it('lists only public trips and shows a public story without editing controls', async () => {
     await renderRoute('/explore')
     expect(container.textContent).toContain('Kerala')
+    expect(container.textContent).toContain("Renuka's trips")
+    expect(container.textContent).toContain("Priya's trips")
     expect(container.textContent).not.toContain('Secret trip')
+    await act(async () => container.querySelector<HTMLAnchorElement>('a[href="/travelers/traveler-1"]')!.click())
+    expect(container.textContent).toContain('Goa')
+    expect(container.textContent).not.toContain('Paris')
     await act(async () => container.querySelector<HTMLAnchorElement>('a[href="/stories/public"]')!.click())
     expect(container.textContent).toContain('Sunrise')
     expect(container.textContent).toContain('Kochi')
@@ -112,35 +112,4 @@ describe('public trip sharing', () => {
     expect(fixtures.calls).toEqual(['trips'])
   })
 
-  it('requires confirmation to publish and lets the owner make the trip private again', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    await renderRoute('/trips/private')
-    const click = async (label: string) => {
-      const button = [...container.querySelectorAll('button')].find(item => item.textContent === label)
-      expect(button).toBeDefined()
-      await act(async () => button!.click())
-    }
-    await click('Make public')
-    expect(fixtures.updates).toHaveLength(0)
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('metadata'))
-    confirm.mockReturnValue(true)
-    await click('Make public')
-    expect(fixtures.updates).toEqual([{ is_public: true }])
-    expect(container.querySelector<HTMLInputElement>('input[readonly]')?.value).toContain('/stories/private')
-    await click('Make private')
-    expect(fixtures.updates).toEqual([{ is_public: true }, { is_public: false }])
-    expect(container.querySelector('input[readonly]')).toBeNull()
-    expect(container.textContent).toContain('Previously saved copies cannot be recalled')
-  })
-
-  it('reports a failed visibility change and reloads the actual status', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fixtures.updateError = true
-    await renderRoute('/trips/private')
-    const button = [...container.querySelectorAll('button')].find(item => item.textContent === 'Make public')
-    await act(async () => button!.click())
-    expect(container.textContent).toContain('Could not confirm the visibility change')
-    expect(container.textContent).toContain('This trip is private')
-    expect(container.querySelector('input[readonly]')).toBeNull()
-  })
 })
