@@ -98,11 +98,9 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
 .footer .logo-mark { width: 26px; height: 26px; font-size: 18px; }
 .footer p { color: #98a49a; font-size: 11px; }
 .footer a:not(.logo) { color: #718078; font-size: 11px; text-decoration: none; }
-.footer-credit { display: flex; align-items: center; gap: 10px; color: #718078; font-size: 11px; }
-.footer-credit a { display: inline-flex; align-items: center; gap: 5px; }
-.footer-credit a:hover { text-decoration: underline; }
+.footer-credit { color: #718078; font-size: 11px; }
+.footer .footer-credit a { text-decoration: underline; text-underline-offset: 2px; }
 .footer-credit a:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
-.footer-social-icon { width: 18px; height: 18px; }
 
 .auth-shell { min-height: 100vh; background: var(--cream); }
 .auth-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 80px; }
