@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
-export default function ProfilePhoto({ path, name }: { path: string | null; name: string }) {
+export default function ProfilePhoto({ path, name, large = false }: { path: string | null; name: string; large?: boolean }) {
   const [url, setUrl] = useState('')
   const [error, setError] = useState(false)
 
@@ -36,6 +36,6 @@ export default function ProfilePhoto({ path, name }: { path: string | null; name
   }, [path])
 
   return url
-    ? <img className="profile-photo" src={url} alt={`${name}'s profile`} onError={() => { setUrl(''); setError(true) }} />
-    : <span className="profile-photo profile-placeholder" role="img" aria-label={error ? `${name}'s profile photo unavailable` : `${name}'s profile placeholder`}>{name.charAt(0).toUpperCase()}</span>
+    ? <img className={`profile-photo${large ? ' profile-photo-large' : ''}`} src={url} alt={`${name}'s profile`} onError={() => { setUrl(''); setError(true) }} />
+    : <span className={`profile-photo profile-placeholder${large ? ' profile-photo-large' : ''}`} role="img" aria-label={error ? `${name}'s profile photo unavailable` : `${name}'s profile placeholder`}>{name.charAt(0).toUpperCase()}</span>
 }

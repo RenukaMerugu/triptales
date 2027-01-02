@@ -1,8 +1,41 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { PublicTravelerTrip } from './database.types'
-import ProfilePhoto from './ProfilePhoto'
+import { useAuth } from './AuthContext'
+import type { PublicTravelerTrip, TravelerProfile } from './database.types'
 import { configError, supabase } from './supabase'
+import TravelerIdentity from './TravelerIdentity'
+
+function useOwnProfile() {
+  const { session, loading } = useAuth()
+  const userId = session?.user.id
+  const [profile, setProfile] = useState<TravelerProfile | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setProfile(null)
+    setError('')
+    if (loading || !userId) return () => { active = false }
+    const currentUserId = userId
+    async function load() {
+      if (!supabase) {
+        if (active) setError(configError || 'Supabase is unavailable.')
+        return
+      }
+      try {
+        const { data, error: queryError } = await supabase.from('traveler_profiles').select('*').eq('user_id', currentUserId).maybeSingle()
+        if (queryError) throw new Error(queryError.message)
+        if (active) setProfile(data)
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.')
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [loading, userId])
+
+  return { profile: profile?.user_id === userId ? profile : null, setProfile, error }
+}
 
 function usePublicTrips(traveler?: string) {
   const [trips, setTrips] = useState<PublicTravelerTrip[]>([])
@@ -48,6 +81,7 @@ function TripCards({ trips }: { trips: PublicTravelerTrip[] }) {
 
 export function PublicTravelers() {
   const { trips, loading, error } = usePublicTrips()
+  const own = useOwnProfile()
   const travelers = new Map<string, PublicTravelerTrip[]>()
   for (const trip of trips) {
     const group = travelers.get(trip.traveler_id) ?? []
@@ -58,26 +92,23 @@ export function PublicTravelers() {
   if (loading) return <p role="status">Loading public trips…</p>
   if (error) return <p className="form-message form-error" role="alert">Could not load public trips: {error}</p>
   if (trips.length === 0) return <p className="auth-description">No public trips yet.</p>
-  return <div className="traveler-groups">{[...travelers.entries()].map(([id, group]) => <section key={id} className="traveler-group">
-    <div className="traveler-heading">
-      <ProfilePhoto path={group[0].avatar_path} name={group[0].display_name} />
-      <h3 className="serif"><Link to={`/travelers/${id}`}>{group[0].display_name}'s trips</Link></h3>
-    </div>
+  return <>{own.error && <p className="form-message form-error" role="alert">Could not load your profile editing controls: {own.error}</p>}<div className="traveler-groups">{[...travelers.entries()].map(([id, group]) => <section key={id} className="traveler-group">
+    <TravelerIdentity name={group[0].display_name} avatarPath={group[0].avatar_path} travelerId={id} variant="list" ownProfile={own.profile} onProfileSaved={own.setProfile} />
     <TripCards trips={group} />
-  </section>)}</div>
+  </section>)}</div></>
 }
 
 export function TravelerTrips({ travelerId }: { travelerId: string }) {
   const { trips, loading, error } = usePublicTrips(travelerId)
+  const own = useOwnProfile()
   if (loading) return <p role="status">Loading trips…</p>
   if (error) return <p className="form-message form-error" role="alert">Could not load trips: {error}</p>
   if (!trips.length) return <p className="form-message form-error" role="alert">This traveler has no public trips or is no longer available.</p>
+  const name = own.profile?.public_id === travelerId ? own.profile.display_name : trips[0].display_name
   return <>
-    <div className="traveler-heading">
-      <ProfilePhoto path={trips[0].avatar_path} name={trips[0].display_name} />
-      <h1 className="serif">{trips[0].display_name}'s trips<span className="logo-dot">.</span></h1>
-    </div>
-    <p className="auth-description">Public trips shared by {trips[0].display_name}.</p>
+    {own.error && <p className="form-message form-error" role="alert">Could not load your profile editing controls: {own.error}</p>}
+    <TravelerIdentity name={trips[0].display_name} avatarPath={trips[0].avatar_path} travelerId={travelerId} variant="page" ownProfile={own.profile} onProfileSaved={own.setProfile} />
+    <p className="auth-description">Public trips shared by {name}.</p>
     <TripCards trips={trips} />
   </>
 }

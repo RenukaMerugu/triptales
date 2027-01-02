@@ -51,7 +51,7 @@ describe('dashboard trip privacy', () => {
     const root = createRoot(container)
     await act(async () => root.render(createElement(MemoryRouter, null, createElement(Dashboard))))
     expect(container.textContent).not.toContain('Public trips')
-    expect(container.textContent).toContain('Edit name & photo')
+    expect(container.querySelector('[aria-label="Edit your name"]')).not.toBeNull()
     const edit = [...container.querySelectorAll('button')].find(button => button.textContent?.startsWith('Edit Kerala'))
     await act(async () => edit!.click())
     fixtures.trip.is_public = false

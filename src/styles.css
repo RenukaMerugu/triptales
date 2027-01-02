@@ -155,6 +155,16 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
 .traveler-heading h3 a:hover { color: var(--orange); }
 .profile-photo { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 50%; object-fit: cover; background: #eaf0e7; }
 .profile-placeholder { display: grid; place-items: center; color: var(--green); font-family: var(--serif); font-size: 24px; }
+.profile-photo-button, .profile-edit-icon { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--green); cursor: pointer; }
+.profile-photo-button:focus-visible, .profile-edit-icon:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
+.profile-edit-icon { width: 32px; height: 32px; }
+.profile-edit-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.profile-dialog { position: fixed; width: min(520px, calc(100% - 32px)); max-height: 90vh; padding: 28px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+.profile-dialog::backdrop { background: #243d35aa; }
+.profile-dialog h2 { margin: 0 40px 20px 0; font-size: 30px; }
+.profile-dialog .trip-form-panel { margin: 22px 0 0; padding: 0; border: 0; }
+.profile-photo-large { width: min(100%, 400px); height: auto; max-height: 55vh; border-radius: 8px; object-fit: contain; }
+.profile-placeholder.profile-photo-large { min-height: 220px; font-size: 60px; }
 .trip-date-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .trip-form-actions, .trip-card-actions { display: flex; align-items: center; gap: 24px; }
 .trip-action { padding: 0; border: 0; background: none; color: var(--green); font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer; }

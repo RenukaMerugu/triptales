@@ -3,8 +3,8 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import type { TravelerProfile, Trip, TripInput } from './database.types'
 import ProfileForm from './ProfileForm'
-import ProfilePhoto from './ProfilePhoto'
 import { configError, supabase } from './supabase'
+import TravelerIdentity from './TravelerIdentity'
 import TripForm from './TripForm'
 
 function errorMessage(error: unknown) {
@@ -198,11 +198,7 @@ function TripDashboard({ userId, email, editProfile }: { userId: string; email: 
         {loadingProfile ? <p className="auth-description" role="status">Loading your profile…</p> : profileError ? <div>
           <p className="form-message form-error" role="alert">Could not load your profile: {profileError}</p>
           <button className="trip-action" type="button" onClick={() => setProfileReload(value => value + 1)}>Try again</button>
-        </div> : profile?.profile_complete && !showProfile ? <div className="traveler-heading">
-          <ProfilePhoto path={profile.avatar_path} name={profile.display_name} />
-          <span>{profile.display_name}</span>
-          <button className="trip-action" type="button" onClick={() => { setShowProfile(true); setError(''); setNotice('') }}>Edit name &amp; photo</button>
-        </div> : null}
+        </div> : profile?.profile_complete && !showProfile ? <TravelerIdentity name={profile.display_name} avatarPath={profile.avatar_path} travelerId={profile.public_id} variant="dashboard" ownProfile={profile} onProfileSaved={setProfile} /> : null}
         {showProfile && !loadingProfile && !profileError && <ProfileForm
           userId={userId}
           profile={profile}

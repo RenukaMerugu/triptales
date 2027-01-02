@@ -10,10 +10,12 @@ const fixtures = vi.hoisted(() => ({
   memories: [] as Array<Record<string, unknown>>,
   maps: [] as Array<Record<string, unknown>>,
   calls: [] as string[],
+  profile: null as Record<string, unknown> | null,
+  signedIn: true,
 }))
 
 vi.mock('../src/AuthContext', () => ({
-  useAuth: () => ({ session: { user: { id: 'owner' } }, loading: false }),
+  useAuth: () => ({ session: fixtures.signedIn ? { user: { id: 'owner' } } : null, loading: false }),
 }))
 vi.mock('../src/TripMap', () => ({ default: () => createElement('div', null, 'Owner map') }))
 vi.mock('../src/TravelMap', () => ({
@@ -32,16 +34,20 @@ vi.mock('../src/supabase', () => ({
     from(table: string) {
       fixtures.calls.push(table)
       const filters: Array<[string, unknown]> = []
+      let update: Record<string, unknown> | null = null
       const query = {
         select() { return query },
         eq(column: string, value: unknown) { filters.push([column, value]); return query },
+        update(values: Record<string, unknown>) { update = values; return query },
         async order() { return { data: rows(), error: null } },
         async maybeSingle() {
-          return { data: rows()[0] ?? null, error: null }
+          const row = rows()[0] ?? null
+          if (row && update) Object.assign(row, update)
+          return { data: row ? { ...row } : null, error: null }
         },
       }
       function rows() {
-        const source = table === 'trips' ? fixtures.trips : table === 'memories' ? fixtures.memories : fixtures.maps
+        const source = table === 'trips' ? fixtures.trips : table === 'memories' ? fixtures.memories : table === 'traveler_profiles' ? (fixtures.profile ? [fixtures.profile] : []) : fixtures.maps
         return source.filter(row => filters.every(([column, value]) => row[column] === value))
       }
       return query
@@ -63,6 +69,10 @@ beforeEach(() => {
   fixtures.memories = [{ id: 'memory', trip_id: 'public', image_path: 'owner/public/photo', caption: 'Sunrise', location: 'Kochi', taken_on: null, created_at: '2027-01-01' }]
   fixtures.maps = [{ trip_id: 'public', data: { segments: [], stops: [{ id: 'stop', name: 'Kochi', lat: 10, lng: 76, source: 'manual' }] } }]
   fixtures.calls = []
+  fixtures.profile = { user_id: 'owner', public_id: 'traveler-1', display_name: 'Renuka', avatar_path: null, profile_complete: true }
+  fixtures.signedIn = true
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', '') } })
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); this.dispatchEvent(new Event('close')) } })
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -113,6 +123,55 @@ describe('public trip sharing', () => {
     expect(fixtures.calls).toEqual(['trips'])
   })
 
+  it('lets a traveler edit only their own name from the public listing', async () => {
+    await renderRoute('/explore')
+    const groups = [...container.querySelectorAll('.traveler-group')]
+    expect(groups[0].querySelector('[aria-label="Edit your name"]')).not.toBeNull()
+    expect(groups[1].querySelector('[aria-label="Edit your name"]')).toBeNull()
+    await act(async () => groups[0].querySelector<HTMLButtonElement>('[aria-label="Edit your name"]')!.click())
+    const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+    expect(dialog.querySelector('input[name="avatar"]')).toBeNull()
+    dialog.querySelector<HTMLInputElement>('input[name="display_name"]')!.value = 'New name'
+    await act(async () => dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(container.textContent).toContain("New name's trips")
+    expect(container.textContent).toContain("Priya's trips")
+    expect(fixtures.profile?.display_name).toBe('New name')
+  })
+
+  it('opens profile pictures for everyone but only lets the owner edit', async () => {
+    await renderRoute('/explore')
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="View Priya's profile picture"]`)!.click())
+    let dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+    expect(dialog.textContent).toContain("Priya's profile picture")
+    expect(dialog.textContent).not.toContain('Edit picture')
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[aria-label="Close profile dialog"]')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="View Renuka's profile picture"]`)!.click())
+    dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+    const edit = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Edit picture')
+    expect(edit).toBeDefined()
+    await act(async () => edit!.click())
+    expect(dialog.querySelector('input[name="avatar"]')).not.toBeNull()
+    expect(dialog.querySelector('input[name="display_name"]')).toBeNull()
+    expect(document.activeElement).toBe(dialog.querySelector('input[name="avatar"]'))
+    await act(async () => [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Cancel')!.click())
+    expect(document.activeElement).toBe(dialog.querySelector('[aria-label="Close profile dialog"]'))
+  })
+
+  it('closes the profile dialog with Escape', async () => {
+    await renderRoute('/explore')
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="View Priya's profile picture"]`)!.click())
+    const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+    await act(async () => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(container.querySelector('dialog')).toBeNull()
+  })
+
+  it('shows no edit icons to signed-out visitors', async () => {
+    fixtures.signedIn = false
+    await renderRoute('/explore')
+    expect(container.querySelector('[aria-label="Edit your name"]')).toBeNull()
+    expect(fixtures.calls).not.toContain('traveler_profiles')
+  })
+
   it('uses the suggested road route on public stories', async () => {
     fixtures.maps[0].data = {
       segments: [],
@@ -124,7 +183,7 @@ describe('public trip sharing', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(container.querySelector('[data-route]')?.getAttribute('data-route')).toBe('[[10,76],[10.1,77]]')
     expect(container.textContent).toContain('suggested driving route')
-    expect(container.querySelector('a[href="/dashboard?editProfile=1"]')?.textContent).toContain('Edit my name')
+    expect(container.querySelector('a[href="/dashboard?editProfile=1"]')).toBeNull()
   })
 
   it('explains when a public road route cannot be loaded', async () => {

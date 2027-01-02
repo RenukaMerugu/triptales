@@ -9,6 +9,7 @@ const fixtures = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   upload: vi.fn(),
+  filters: [] as Array<[string, unknown]>,
   profile: null as Record<string, unknown> | null,
 }))
 
@@ -21,7 +22,12 @@ vi.mock('../src/supabase', () => ({
       },
       update: (value: unknown) => {
         fixtures.update(value)
-        return { eq: () => ({ select: () => ({ maybeSingle: async () => ({ data: fixtures.profile, error: null }) }) }) }
+        const query = {
+          eq: (column: string, value: unknown) => { fixtures.filters.push([column, value]); return query },
+          is: (column: string, value: unknown) => { fixtures.filters.push([column, value]); return query },
+          select: () => ({ maybeSingle: async () => ({ data: fixtures.profile, error: null }) }),
+        }
+        return query
       },
     }),
     storage: { from: () => ({ remove: fixtures.remove, upload: fixtures.upload }) },
@@ -33,6 +39,7 @@ describe('traveler profile setup', () => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+    fixtures.filters = []
     document.body.replaceChildren()
   })
 
@@ -84,6 +91,53 @@ describe('traveler profile setup', () => {
     expect(fixtures.update).toHaveBeenCalledWith({ display_name: 'Renuka', avatar_path: 'owner/photo', profile_complete: true })
     expect(fixtures.remove).not.toHaveBeenCalled()
     expect(saved).toHaveBeenCalledWith(fixtures.profile, '')
+    await act(async () => root.unmount())
+  })
+
+  it('updates only the name from the name editor', async () => {
+    const profile: TravelerProfile = { user_id: 'owner', public_id: 'traveler', display_name: 'Traveler', avatar_path: 'owner/photo', profile_complete: false }
+    fixtures.profile = { ...profile, display_name: 'Renuka', profile_complete: true }
+    const { default: ProfileForm } = await import('../src/ProfileForm')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(createElement(ProfileForm, { userId: 'owner', profile, mode: 'name', onSaved: vi.fn() })))
+    container.querySelector<HTMLInputElement>('input[name="display_name"]')!.value = 'Renuka'
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(fixtures.update).toHaveBeenCalledWith({ display_name: 'Renuka', profile_complete: true })
+    expect(fixtures.remove).not.toHaveBeenCalled()
+    await act(async () => root.unmount())
+  })
+
+  it('removes only the picture and checks it has not changed elsewhere', async () => {
+    const profile: TravelerProfile = { user_id: 'owner', public_id: 'traveler', display_name: 'Renuka', avatar_path: 'owner/old', profile_complete: true }
+    fixtures.profile = { ...profile, avatar_path: null }
+    fixtures.remove.mockResolvedValue({ error: null })
+    const { default: ProfileForm } = await import('../src/ProfileForm')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(createElement(ProfileForm, { userId: 'owner', profile, mode: 'photo', onSaved: vi.fn() })))
+    await act(async () => container.querySelector<HTMLInputElement>('input[name="remove_avatar"]')!.click())
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(fixtures.update).toHaveBeenCalledWith({ avatar_path: null })
+    expect(fixtures.filters).toContainEqual(['avatar_path', 'owner/old'])
+    expect(fixtures.remove).toHaveBeenCalledWith(['owner/old'])
+    await act(async () => root.unmount())
+  })
+
+  it('does not delete a picture when another session changed it', async () => {
+    const profile: TravelerProfile = { user_id: 'owner', public_id: 'traveler', display_name: 'Renuka', avatar_path: 'owner/old', profile_complete: true }
+    fixtures.profile = null
+    const { default: ProfileForm } = await import('../src/ProfileForm')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(createElement(ProfileForm, { userId: 'owner', profile, mode: 'photo', onSaved: vi.fn() })))
+    await act(async () => container.querySelector<HTMLInputElement>('input[name="remove_avatar"]')!.click())
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(container.textContent).toContain('picture changed in another session')
+    expect(fixtures.remove).not.toHaveBeenCalled()
     await act(async () => root.unmount())
   })
 

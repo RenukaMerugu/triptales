@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useAuth } from './AuthContext'
 import type { Memory, Trip } from './database.types'
 import type { MapData } from './mapData'
 import { validateMapData } from './mapData'
@@ -19,14 +18,10 @@ function message(error: unknown) {
 }
 
 function PublicLayout({ children }: { children: ReactNode }) {
-  const { session } = useAuth()
   return <div className="auth-shell">
     <header className="auth-header wrap">
       <Link className="logo" to="/" aria-label="TripTales home"><span className="logo-mark" aria-hidden="true">t</span> TripTales<span className="logo-dot">.</span></Link>
-      <div className="nav-actions">
-        {session && <Link className="text-link" to="/dashboard?editProfile=1">Edit my name &amp; photo</Link>}
-        <Link className="text-link" to="/explore">Explore stories</Link>
-      </div>
+      <Link className="text-link" to="/explore">Explore stories</Link>
     </header>
     <main className="dashboard wrap">{children}</main>
   </div>
