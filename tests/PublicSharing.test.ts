@@ -123,6 +123,14 @@ describe('public trip sharing', () => {
     expect(fixtures.calls).toEqual(['trips'])
   })
 
+  it('shows another traveler’s public memories to a signed-out visitor', async () => {
+    fixtures.signedIn = false
+    fixtures.memories.push({ id: 'other-memory', trip_id: 'public-3', image_path: 'other/public-3/photo', caption: 'A public memory', location: '', taken_on: null })
+    await renderRoute('/stories/public-3')
+    expect(container.textContent).toContain('A public memory')
+    expect(container.querySelector('[data-photo="other/public-3/photo"]')).not.toBeNull()
+  })
+
   it('lets a traveler edit only their own name from the public listing', async () => {
     await renderRoute('/explore')
     const groups = [...container.querySelectorAll('.traveler-group')]

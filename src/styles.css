@@ -148,13 +148,17 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
 .auth-form .visibility-options label, .auth-form .checkbox-label { display: flex; align-items: center; gap: 10px; }
 .auth-form .visibility-options input, .auth-form .checkbox-label input { width: auto; min-height: auto; }
 .visibility-options p { margin: 0; line-height: 1.6; }
-.traveler-groups { display: grid; gap: 38px; }
+.traveler-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 38px 24px; align-items: start; }
+.traveler-group { min-width: 0; }
+.traveler-group .trip-grid { grid-template-columns: 1fr; }
 .traveler-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 22px 0; }
-.traveler-heading h3 { margin: 0; font-size: 26px; }
+.traveler-heading h3 { min-width: 0; margin: 0; font-size: 26px; overflow-wrap: anywhere; }
 .traveler-heading h3 a { text-decoration: none; }
 .traveler-heading h3 a:hover { color: var(--orange); }
 .profile-photo { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 50%; object-fit: cover; background: #eaf0e7; }
 .profile-placeholder { display: grid; place-items: center; color: var(--green); font-family: var(--serif); font-size: 24px; }
+.profile-placeholder-unavailable:not(.profile-photo-large) { position: relative; }
+.profile-placeholder-unavailable:not(.profile-photo-large)::after { position: absolute; right: 0; bottom: 0; display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #a05745; color: white; content: '!'; font: 700 12px var(--sans); }
 .profile-photo-button, .profile-edit-icon { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--green); cursor: pointer; }
 .profile-photo-button:focus-visible, .profile-edit-icon:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
 .profile-edit-icon { width: 32px; height: 32px; }
@@ -234,7 +238,7 @@ h2 { margin: 14px 0 16px; font-size: clamp(38px, 4vw, 52px); letter-spacing: -.0
   .journeys-private { white-space: normal; }
   .journeys { margin-top: 50px; }
   .trip-form-panel { padding: 24px 20px; }
-  .trip-date-fields, .trip-grid, .memory-grid { grid-template-columns: 1fr; }
+  .trip-date-fields, .trip-grid, .memory-grid, .traveler-groups { grid-template-columns: 1fr; }
   .map-search { align-items: stretch; flex-direction: column; }
   .offline-map { height: 420px; }
   .hero { grid-template-columns: 1fr; gap: 42px; padding-top: 40px; padding-bottom: 65px; }

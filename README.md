@@ -71,6 +71,8 @@ After the sharing migration, run [the traveler profiles migration](supabase/migr
 
 On the dashboard, enter your name and optionally choose a profile picture. Your name and picture are shown publicly when you have a public trip; the original picture's metadata and its storage path (which includes your account ID) may be visible. To change your name, select the edit icon beside it on the dashboard or your public traveler page. Select your profile picture to view or change it; other visitors can view it but cannot edit it. Choose **Add your trip** and select private or public in the trip form; edit the trip to change this choice later. Existing trips retain their previous visibility. Public trips appear grouped by traveler under **Explore**; each traveler and trip has a public link. Only the owner can edit a trip. A public story includes all trip details, photos and original photo metadata, map coordinates, and subsequent changes. Public photo paths include the owner's account ID. Previously downloaded files or copied information cannot be recalled. Remove sensitive content before publishing.
 
+Choose **Read story** to see a public trip's memories. A traveler's initial is shown when they have not added a profile picture; an exclamation mark indicates that their picture could not be loaded. Select the initial for details.
+
 Remove the profile picture before deleting an account. Storage and database operations are separate; an interrupted upload or failed cleanup can leave an unused file in the private avatar bucket that may need manual removal.
 
 The public map displays saved tracks and can request suggested driving routes between manual stops as described above. Map tiles reveal the area viewed and the visitor's IP address to the tile provider.
