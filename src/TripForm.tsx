@@ -30,7 +30,7 @@ export default function TripForm({ trip, busy, onCancel, onSave }: Props) {
       setValidationError('The end date must be on or after the start date.')
       return
     }
-    if (isPublic && !trip?.is_public && !window.confirm('Make this trip public? Anyone can find it and see all trip details, photos (including original file metadata), and exact map locations. Photo paths include your account ID. Future changes will also be public. Copies saved by others cannot be recalled.')) return
+    if (isPublic && !trip?.is_public && !window.confirm('Make this trip public? Anyone can find it and see all trip details, photos (including original file metadata), and exact map locations. Photo paths include your account ID. Public map viewers may send stop coordinates to a routing provider. Future changes will also be public. Copies saved by others cannot be recalled.')) return
     setValidationError('')
     await onSave({
       title,

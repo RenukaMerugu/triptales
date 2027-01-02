@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import type { TravelerProfile, Trip, TripInput } from './database.types'
 import ProfileForm from './ProfileForm'
 import ProfilePhoto from './ProfilePhoto'
-import { PublicTravelers } from './PublicTravelers'
 import { configError, supabase } from './supabase'
 import TripForm from './TripForm'
 
@@ -23,7 +22,7 @@ function tripDates(trip: Trip) {
   return 'Dates to be decided'
 }
 
-function TripDashboard({ userId, email }: { userId: string; email: string | undefined }) {
+function TripDashboard({ userId, email, editProfile }: { userId: string; email: string | undefined; editProfile: boolean }) {
   const [trips, setTrips] = useState<Trip[]>([])
   const [loadingTrips, setLoadingTrips] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -38,7 +37,6 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
   const [profileError, setProfileError] = useState('')
   const [profileReload, setProfileReload] = useState(0)
   const [showProfile, setShowProfile] = useState(false)
-  const [publicReload, setPublicReload] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -54,7 +52,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
         if (queryError) throw new Error(queryError.message)
         if (active) {
           setProfile(data)
-          setShowProfile(!data?.profile_complete)
+          setShowProfile(!data?.profile_complete || editProfile)
         }
       } catch (caught) {
         if (active) setProfileError(errorMessage(caught))
@@ -64,7 +62,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
     }
     void loadProfile()
     return () => { active = false }
-  }, [userId, profileReload])
+  }, [userId, profileReload, editProfile])
 
   useEffect(() => {
     let active = true
@@ -139,11 +137,9 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
       }
       setShowForm(false)
       setEditing(null)
-      setPublicReload(value => value + 1)
     } catch (caught) {
       setError(`Could not confirm the trip was saved: ${errorMessage(caught)}. Check the current trip, then close and reopen the form before trying again.`)
       setReload(value => value + 1)
-      setPublicReload(value => value + 1)
     } finally {
       setBusy(false)
     }
@@ -171,7 +167,6 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
         setEditing(null)
       }
       setNotice('Your trip was deleted.')
-      setPublicReload(value => value + 1)
     } catch (caught) {
       setError(errorMessage(caught))
     } finally {
@@ -206,7 +201,7 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
         </div> : profile?.profile_complete && !showProfile ? <div className="traveler-heading">
           <ProfilePhoto path={profile.avatar_path} name={profile.display_name} />
           <span>{profile.display_name}</span>
-          <button className="trip-action" type="button" onClick={() => setShowProfile(true)}>Edit profile</button>
+          <button className="trip-action" type="button" onClick={() => { setShowProfile(true); setError(''); setNotice('') }}>Edit name &amp; photo</button>
         </div> : null}
         {showProfile && !loadingProfile && !profileError && <ProfileForm
           userId={userId}
@@ -214,7 +209,6 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
           onSaved={(saved, warning) => {
             setProfile(saved)
             setShowProfile(false)
-            setPublicReload(value => value + 1)
             if (warning) setError(warning)
             else setNotice('Your profile was saved.')
           }}
@@ -229,11 +223,6 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
             onCancel={() => { setShowForm(false); setEditing(null); setError('') }}
           />
         )}
-
-        <section className="journeys" aria-labelledby="public-trips-title">
-          <div className="journeys-heading"><div><p className="eyebrow">Shared journeys</p><h2 className="serif" id="public-trips-title">Public trips<span className="logo-dot">.</span></h2></div></div>
-          <PublicTravelers refreshKey={publicReload} />
-        </section>
 
         <section className="journeys" aria-labelledby="journeys-title">
           <div className="journeys-heading">
@@ -278,8 +267,9 @@ function TripDashboard({ userId, email }: { userId: string; email: string | unde
 
 export default function Dashboard() {
   const { session, loading } = useAuth()
+  const { search } = useLocation()
   if (loading) return <main className="auth-loading" role="status">Loading your session…</main>
   if (configError) return <main className="auth-loading" role="alert">{configError}</main>
   if (!session) return <Navigate to="/login" replace />
-  return <TripDashboard key={session.user.id} userId={session.user.id} email={session.user.email} />
+  return <TripDashboard key={session.user.id} userId={session.user.id} email={session.user.email} editProfile={new URLSearchParams(search).get('editProfile') === '1'} />
 }

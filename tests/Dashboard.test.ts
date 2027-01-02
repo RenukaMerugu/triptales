@@ -50,6 +50,8 @@ describe('dashboard trip privacy', () => {
     document.body.append(container)
     const root = createRoot(container)
     await act(async () => root.render(createElement(MemoryRouter, null, createElement(Dashboard))))
+    expect(container.textContent).not.toContain('Public trips')
+    expect(container.textContent).toContain('Edit name & photo')
     const edit = [...container.querySelectorAll('button')].find(button => button.textContent?.startsWith('Edit Kerala'))
     await act(async () => edit!.click())
     fixtures.trip.is_public = false
@@ -57,6 +59,18 @@ describe('dashboard trip privacy', () => {
     expect(fixtures.filters).toContainEqual(['is_public', true])
     expect(fixtures.trip.is_public).toBe(false)
     expect(container.textContent).toContain('visibility changed in another session')
+    await act(async () => root.unmount())
+    container.remove()
+  })
+
+  it('opens the profile editor when linked from public stories', async () => {
+    const { default: Dashboard } = await import('../src/Dashboard')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(createElement(MemoryRouter, { initialEntries: ['/dashboard?editProfile=1'] }, createElement(Dashboard))))
+    expect(container.querySelector<HTMLInputElement>('input[name="display_name"]')?.value).toBe('Traveler')
+    expect(container.querySelector('input[name="avatar"]')).not.toBeNull()
     await act(async () => root.unmount())
     container.remove()
   })

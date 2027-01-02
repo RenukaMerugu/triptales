@@ -113,4 +113,25 @@ describe('travel map layers', () => {
     expect(container.textContent).toContain('Zoom to visited places')
     await act(async () => root.unmount())
   })
+
+  it('draws the road route instead of dashed stop connections', async () => {
+    Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true })
+    Object.defineProperty(SVGSVGElement.prototype, 'createSVGRect', { configurable: true, value: () => ({}) })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    const { default: TravelMap } = await import('../src/TravelMap')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const stops: MapStop[] = [
+      { id: 'a', name: 'First', lat: 10, lng: 76, source: 'manual' },
+      { id: 'b', name: 'Second', lat: 10.1, lng: 77, source: 'manual' },
+    ]
+    await act(async () => root.render(createElement(TravelMap, {
+      data: { segments: [], stops }, selected: null, focus: null, route: [[10, 76], [10.05, 76.5], [10.1, 77]],
+    })))
+    expect(container.querySelector('.road-route-line')).not.toBeNull()
+    expect(container.querySelector('.manual-stop-line')).toBeNull()
+    await act(async () => root.unmount())
+  })
 })

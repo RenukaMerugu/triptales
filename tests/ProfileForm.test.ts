@@ -70,6 +70,23 @@ describe('traveler profile setup', () => {
     await act(async () => root.unmount())
   })
 
+  it('updates the public display name without changing the existing picture', async () => {
+    const profile: TravelerProfile = { user_id: 'owner', public_id: 'traveler', display_name: 'Traveler', avatar_path: 'owner/photo', profile_complete: true }
+    fixtures.profile = { ...profile, display_name: 'Renuka' }
+    const { default: ProfileForm } = await import('../src/ProfileForm')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const saved = vi.fn()
+    await act(async () => root.render(createElement(ProfileForm, { userId: 'owner', profile, onSaved: saved })))
+    container.querySelector<HTMLInputElement>('input[name="display_name"]')!.value = 'Renuka'
+    await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(fixtures.update).toHaveBeenCalledWith({ display_name: 'Renuka', avatar_path: 'owner/photo', profile_complete: true })
+    expect(fixtures.remove).not.toHaveBeenCalled()
+    expect(saved).toHaveBeenCalledWith(fixtures.profile, '')
+    await act(async () => root.unmount())
+  })
+
   it('uploads a chosen picture before saving its path', async () => {
     const file = new File(['image'], 'photo.png', { type: 'image/png' })
     vi.stubGlobal('FormData', class {

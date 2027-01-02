@@ -4,7 +4,7 @@ import type { PublicTravelerTrip } from './database.types'
 import ProfilePhoto from './ProfilePhoto'
 import { configError, supabase } from './supabase'
 
-function usePublicTrips(traveler?: string, refreshKey = 0) {
+function usePublicTrips(traveler?: string) {
   const [trips, setTrips] = useState<PublicTravelerTrip[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -31,7 +31,7 @@ function usePublicTrips(traveler?: string, refreshKey = 0) {
     }
     void load()
     return () => { active = false }
-  }, [traveler, refreshKey])
+  }, [traveler])
 
   return { trips, loading, error }
 }
@@ -46,8 +46,8 @@ function TripCards({ trips }: { trips: PublicTravelerTrip[] }) {
   </article>)}</div>
 }
 
-export function PublicTravelers({ refreshKey = 0 }: { refreshKey?: number }) {
-  const { trips, loading, error } = usePublicTrips(undefined, refreshKey)
+export function PublicTravelers() {
+  const { trips, loading, error } = usePublicTrips()
   const travelers = new Map<string, PublicTravelerTrip[]>()
   for (const trip of trips) {
     const group = travelers.get(trip.traveler_id) ?? []

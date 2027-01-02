@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from './AuthContext'
 import type { Memory, Trip } from './database.types'
 import type { MapData } from './mapData'
 import { validateMapData } from './mapData'
@@ -8,6 +9,7 @@ import MemoryPhoto from './MemoryPhoto'
 import { PublicTravelers, TravelerTrips } from './PublicTravelers'
 import { configError, supabase } from './supabase'
 import TravelMap from './TravelMap'
+import { routingEndpoint, useSuggestedRoute } from './useSuggestedRoute'
 
 type PublicTrip = Pick<Trip, 'id' | 'title' | 'destination' | 'description' | 'start_date' | 'end_date' | 'created_at' | 'is_public'>
 const tripFields = 'id,title,destination,description,start_date,end_date,created_at,is_public'
@@ -17,10 +19,14 @@ function message(error: unknown) {
 }
 
 function PublicLayout({ children }: { children: ReactNode }) {
+  const { session } = useAuth()
   return <div className="auth-shell">
     <header className="auth-header wrap">
       <Link className="logo" to="/" aria-label="TripTales home"><span className="logo-mark" aria-hidden="true">t</span> TripTales<span className="logo-dot">.</span></Link>
-      <Link className="text-link" to="/explore">Explore stories</Link>
+      <div className="nav-actions">
+        {session && <Link className="text-link" to="/dashboard?editProfile=1">Edit my name &amp; photo</Link>}
+        <Link className="text-link" to="/explore">Explore stories</Link>
+      </div>
     </header>
     <main className="dashboard wrap">{children}</main>
   </div>
@@ -54,6 +60,8 @@ export function PublicStory() {
   const [error, setError] = useState('')
   const [memoriesError, setMemoriesError] = useState('')
   const [mapError, setMapError] = useState('')
+  const { route, routeError } = useSuggestedRoute(map)
+  const manualStops = map?.stops.filter(stop => stop.source === 'manual').length ?? 0
 
   useEffect(() => {
     let active = true
@@ -105,8 +113,10 @@ export function PublicStory() {
       <section className="journeys" aria-labelledby="public-map-title">
         <h2 className="serif" id="public-map-title">Places visited<span className="logo-dot">.</span></h2>
         {mapError ? <p className="form-message form-error" role="alert">Could not load map: {mapError}</p> : map && (map.stops.length > 0 || map.segments.length > 0) ? <>
-          <p className="auth-description">Lines between manually added stops are straight connections, not road routes.</p>
-          <TravelMap data={map} selected={null} focus={null} />
+          <p className="auth-description">{route ? <>The blue line is a suggested driving route by <a href="https://project-osrm.org/">OSRM</a>, not necessarily the route taken. <a href="https://www.openstreetmap.org/fixthemap">Improve the map</a>.</> : 'Dashed lines are straight connections, not road routes.'} {manualStops >= 2 && routingEndpoint && 'The routing provider receives the stop coordinates and your IP address.'}</p>
+          <TravelMap data={map} selected={null} focus={null} route={route} />
+          {routingEndpoint && !route && !routeError && manualStops >= 2 && <p className="field-hint" role="status">Finding the road route…</p>}
+          {routeError && <p className="form-message form-error" role="alert">{routeError}</p>}
           {map.stops.length > 0 && <ul className="map-stops">{map.stops.map(stop => <li key={stop.id}>{stop.name}</li>)}</ul>}
         </> : <p className="auth-description">No places have been added.</p>}
       </section>

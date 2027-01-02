@@ -17,7 +17,7 @@ vi.mock('../src/AuthContext', () => ({
 }))
 vi.mock('../src/TripMap', () => ({ default: () => createElement('div', null, 'Owner map') }))
 vi.mock('../src/TravelMap', () => ({
-  default: (props: { onChoose?: unknown }) => createElement('div', { 'data-map-readonly': String(!props.onChoose) }, 'Public map'),
+  default: (props: { onChoose?: unknown; route?: unknown }) => createElement('div', { 'data-map-readonly': String(!props.onChoose), 'data-route': JSON.stringify(props.route ?? null) }, 'Public map'),
 }))
 vi.mock('../src/MemoryPhoto', () => ({
   default: ({ path }: { path: string }) => createElement('div', { 'data-photo': path }, 'Public photo'),
@@ -72,6 +72,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 async function renderRoute(path: string) {
@@ -112,4 +113,29 @@ describe('public trip sharing', () => {
     expect(fixtures.calls).toEqual(['trips'])
   })
 
+  it('uses the suggested road route on public stories', async () => {
+    fixtures.maps[0].data = {
+      segments: [],
+      stops: [{ id: 'a', name: 'Kochi', lat: 10, lng: 76, source: 'manual' }, { id: 'b', name: 'Munnar', lat: 10.1, lng: 77, source: 'manual' }],
+    }
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: 'Ok', routes: [{ geometry: { coordinates: [[76, 10], [77, 10.1]] } }] })))
+    vi.stubGlobal('fetch', fetchMock)
+    await renderRoute('/stories/public')
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(container.querySelector('[data-route]')?.getAttribute('data-route')).toBe('[[10,76],[10.1,77]]')
+    expect(container.textContent).toContain('suggested driving route')
+    expect(container.querySelector('a[href="/dashboard?editProfile=1"]')?.textContent).toContain('Edit my name')
+  })
+
+  it('explains when a public road route cannot be loaded', async () => {
+    fixtures.maps[0].data = {
+      segments: [],
+      stops: [{ id: 'a', name: 'Kochi', lat: 10, lng: 76, source: 'manual' }, { id: 'b', name: 'Munnar', lat: 10.1, lng: 77, source: 'manual' }],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')))
+    await renderRoute('/stories/public')
+    expect(container.querySelector('[data-route]')?.getAttribute('data-route')).toBe('null')
+    expect(container.textContent).toContain('Network unavailable')
+    expect(container.textContent).toContain('Straight lines are shown instead')
+  })
 })
